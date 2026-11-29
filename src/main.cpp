@@ -48,6 +48,17 @@ int main(int argc, char *argv[]) {
     }
     if (parser.isSet(selftest)) {
         Emulator *e = Emulator::instance();
+        QTimer::singleShot(300, [e] {
+            e->bindKey(4, 0x99, Qt::Key_J);  // A -> J
+            const bool j = e->keyEvent(0x99, Qt::Key_J, true), oldX = e->keyEvent(0x2D, Qt::Key_X, true);
+            const bool up = e->keyEvent(0, Qt::Key_Up, true);
+            e->keyEvent(0x99, Qt::Key_J, false);
+            e->keyEvent(0, Qt::Key_Up, false);
+            qInfo().noquote() << "[selftest] touche J=" << j << " ancienne X=" << oldX << " flèche haut=" << up
+                              << " étiquettes=" << e->keyLabels().join(",");
+            e->resetKeys();
+            qInfo().noquote() << "[selftest] après reset :" << e->keyLabels().join(",");
+        });
         QTimer::singleShot(1000, [e] { e->touch(0.5, 0.5, true); });
         QTimer::singleShot(1300, [e] { e->releaseTouch(); });
         QTimer::singleShot(1500, [e] { e->quickSave(); });
@@ -59,6 +70,7 @@ int main(int argc, char *argv[]) {
             qInfo().noquote() << "[selftest]" << e->diagnostics();
             app.quit();
         });
+        QObject::connect(e, &Emulator::diagnosticsChanged, [e] { qInfo().noquote() << "[diag]" << e->diagnostics(); });
         QObject::connect(e, &Emulator::toast, [](const QString &m) { qInfo().noquote() << "[toast]" << m; });
     }
     if (parser.isSet(shot)) {

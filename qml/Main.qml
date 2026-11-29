@@ -129,6 +129,10 @@ ApplicationWindow {
     }
 
     SettingsPanel { id: settings }
+    Connections {
+        target: settings
+        function onClosed() { keysItem.forceActiveFocus() }
+    }
 
     // ------------------------------------------------------------ clavier du jeu
     Item {

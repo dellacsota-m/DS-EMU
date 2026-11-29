@@ -8,7 +8,7 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 find_package(Qt6 6.4 REQUIRED COMPONENTS Core Gui Qml Quick QuickControls2 Multimedia)
 qt_standard_project_setup()
 
-qt_add_executable(glassds WIN32 src/main.cpp src/libretro_host.cpp src/audio_out.cpp)
+qt_add_executable(glassds WIN32 src/main.cpp src/libretro_host.cpp src/audio_out.cpp src/gamepad.cpp)
 
 set(GLASS_QML
     Main.qml ScreensLayer.qml ScreenPanel.qml SideBar.qml IconButton.qml Icon.qml GlassPanel.qml
@@ -34,7 +34,7 @@ qt_add_qml_module(glassds
 target_include_directories(glassds PRIVATE third_party/libretro src)
 target_link_libraries(glassds PRIVATE Qt6::Core Qt6::Gui Qt6::Qml Qt6::Quick Qt6::QuickControls2 Qt6::Multimedia)
 if(WIN32)
-    target_link_libraries(glassds PRIVATE winmm)
+    target_link_libraries(glassds PRIVATE winmm xinput)
     set_target_properties(glassds PROPERTIES OUTPUT_NAME GlassDS)
 endif()
 

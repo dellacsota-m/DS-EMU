@@ -3,6 +3,7 @@
 #include <QMutex>
 #include <QObject>
 #include <QString>
+#include <QStringList>
 #include <QtQml/qqmlregistration.h>
 #include <atomic>
 #include <deque>
@@ -30,6 +31,8 @@ class Emulator : public QObject {
     Q_PROPERTY(QString romName READ romName NOTIFY romChanged)
     Q_PROPERTY(QString diagnostics READ diagnostics NOTIFY diagnosticsChanged)
     Q_PROPERTY(QString coreStatus READ coreStatus NOTIFY romChanged)
+    Q_PROPERTY(QStringList keyLabels READ keyLabels NOTIFY keymapChanged)
+    Q_PROPERTY(bool gamepadConnected READ gamepadConnected NOTIFY gamepadChanged)
     Q_PROPERTY(QString systemDir READ systemDir CONSTANT)
     Q_PROPERTY(QString saveDir READ saveDir CONSTANT)
 
@@ -46,6 +49,8 @@ public:
     QString romName() const { return m_romName; }
     QString diagnostics() const { return m_diag; }
     QString coreStatus() const { return m_coreStatus; }
+    QStringList keyLabels() const;
+    bool gamepadConnected() const { return m_gamepad; }
     QString systemDir() const { return m_systemDir; }
     QString saveDir() const { return m_saveDir; }
 
@@ -59,6 +64,8 @@ public:
     Q_INVOKABLE void quickLoad();
     Q_INVOKABLE void reset();
     Q_INVOKABLE bool keyEvent(int scanCode, int qtKey, bool down);  // true si la touche est utilisée
+    Q_INVOKABLE void bindKey(int uiIndex, int scanCode, int qtKey);  // reconfigure une touche (0..11, ordre de l'écran des réglages)
+    Q_INVOKABLE void resetKeys();
     Q_INVOKABLE void touch(double nx, double ny, bool down);        // coordonnées 0..1 dans l'écran du bas
     Q_INVOKABLE void releaseTouch();
 
@@ -75,6 +82,8 @@ signals:
     void romChanged();
     void diagnosticsChanged();
     void frameReady();
+    void keymapChanged();
+    void gamepadChanged();
     void toast(const QString &message);
 
 private:
@@ -83,6 +92,8 @@ private:
     void toastLater(const QString &msg);
     QString findCore() const;
     void updateAudioVolume();
+    void loadKeymap();
+    void saveKeymap();
 
     // --- code exécuté dans le thread d'émulation uniquement
     void threadMain();
@@ -114,7 +125,11 @@ private:
     bool m_frameDirty = false;  // thread d'émulation
 
     // entrées
-    std::atomic<uint32_t> m_pad{0};
+    struct Binding { int scan = 0; int qt = 0; QString name; };
+    Binding m_bind[12];
+    std::atomic<uint32_t> m_pad{0};      // clavier
+    std::atomic<uint32_t> m_padGamepad{0};  // manette
+    std::atomic<bool> m_gamepad{false};
     std::atomic<int> m_touchX{0}, m_touchY{0};
     std::atomic<bool> m_touchDown{false};
 

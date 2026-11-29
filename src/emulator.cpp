@@ -12,12 +12,22 @@
 #include <QUrl>
 #include <chrono>
 
+#include <QKeySequence>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
+
 #include "audio_out.h"
+#include "gamepad.h"
 #include "prefs.h"
 
 #ifdef _WIN32
+#ifndef NOMINMAX
 #define NOMINMAX
+#endif
+#ifndef WIN32_LEAN_AND_MEAN
 #define WIN32_LEAN_AND_MEAN
+#endif
 #include <windows.h>
 #include <timeapi.h>
 #endif
@@ -40,6 +50,8 @@ Emulator::Emulator() {
     m_host.systemDir = m_systemDir;
     m_host.saveDir = m_saveDir;
     m_host.onLog = [](const QString &s) { qInfo().noquote() << "[core]" << s; };
+
+    loadKeymap();
 
     const QString core = findCore();
     m_coreStatus = core.isEmpty()
@@ -79,7 +91,7 @@ Emulator::Emulator() {
     m_host.onInput = [this](unsigned port, unsigned dev, unsigned idx, unsigned id) -> int16_t {
         if (port != 0) return 0;
         if (dev == RETRO_DEVICE_JOYPAD) {
-            const uint32_t pad = m_pad.load();
+            const uint32_t pad = m_pad.load() | m_padGamepad.load();
             if (id == RETRO_DEVICE_ID_JOYPAD_MASK) return int16_t(pad & 0xFFFF);
             return id < 16 ? int16_t((pad >> id) & 1) : int16_t(0);
         }
@@ -171,34 +183,95 @@ void Emulator::reset() {
     });
 }
 
-bool Emulator::keyEvent(int scanCode, int qtKey, bool down) {
-    int id = -1;
-    // Lettres repérées par leur POSITION physique (même disposition en AZERTY / QWERTY)
-    switch (scanCode) {
-    case 0x2C: id = RETRO_DEVICE_ID_JOYPAD_B; break;   // touche W (AZERTY) / Z (QWERTY)
-    case 0x2D: id = RETRO_DEVICE_ID_JOYPAD_A; break;   // X
-    case 0x1F: id = RETRO_DEVICE_ID_JOYPAD_X; break;   // S
-    case 0x1E: id = RETRO_DEVICE_ID_JOYPAD_Y; break;   // Q (AZERTY) / A (QWERTY)
-    case 0x10: id = RETRO_DEVICE_ID_JOYPAD_L; break;   // A (AZERTY) / Q (QWERTY)
-    case 0x11: id = RETRO_DEVICE_ID_JOYPAD_R; break;   // Z (AZERTY) / W (QWERTY)
-    default: break;
-    }
-    if (id < 0) {
-        switch (qtKey) {
-        case Qt::Key_Up: id = RETRO_DEVICE_ID_JOYPAD_UP; break;
-        case Qt::Key_Down: id = RETRO_DEVICE_ID_JOYPAD_DOWN; break;
-        case Qt::Key_Left: id = RETRO_DEVICE_ID_JOYPAD_LEFT; break;
-        case Qt::Key_Right: id = RETRO_DEVICE_ID_JOYPAD_RIGHT; break;
-        case Qt::Key_Return:
-        case Qt::Key_Enter: id = RETRO_DEVICE_ID_JOYPAD_START; break;
-        case Qt::Key_Backspace:
-        case Qt::Key_Shift: id = RETRO_DEVICE_ID_JOYPAD_SELECT; break;
-        default: return false;
+// Ordre des 12 lignes de l'écran des réglages -> identifiants libretro
+static const int kUiButtons[12] = {
+    RETRO_DEVICE_ID_JOYPAD_UP,   RETRO_DEVICE_ID_JOYPAD_DOWN, RETRO_DEVICE_ID_JOYPAD_LEFT,
+    RETRO_DEVICE_ID_JOYPAD_RIGHT, RETRO_DEVICE_ID_JOYPAD_A,    RETRO_DEVICE_ID_JOYPAD_B,
+    RETRO_DEVICE_ID_JOYPAD_X,    RETRO_DEVICE_ID_JOYPAD_Y,    RETRO_DEVICE_ID_JOYPAD_L,
+    RETRO_DEVICE_ID_JOYPAD_R,    RETRO_DEVICE_ID_JOYPAD_START, RETRO_DEVICE_ID_JOYPAD_SELECT};
+
+static QString keyDisplayName(int qtKey) {
+    return QKeySequence(qtKey).toString(QKeySequence::NativeText);
+}
+
+void Emulator::resetKeys() {
+    // Lettres repérées par leur POSITION physique (mêmes positions en AZERTY et QWERTY)
+    for (auto &b : m_bind) b = Binding();
+    m_bind[0].qt = Qt::Key_Up;    m_bind[0].name = QStringLiteral("↑");
+    m_bind[1].qt = Qt::Key_Down;  m_bind[1].name = QStringLiteral("↓");
+    m_bind[2].qt = Qt::Key_Left;  m_bind[2].name = QStringLiteral("←");
+    m_bind[3].qt = Qt::Key_Right; m_bind[3].name = QStringLiteral("→");
+    m_bind[4].scan = 0x2D; m_bind[4].name = QStringLiteral("X");   // A
+    m_bind[5].scan = 0x2C; m_bind[5].name = QStringLiteral("W");   // B
+    m_bind[6].scan = 0x1F; m_bind[6].name = QStringLiteral("S");   // X
+    m_bind[7].scan = 0x1E; m_bind[7].name = QStringLiteral("Q");   // Y
+    m_bind[8].scan = 0x10; m_bind[8].name = QStringLiteral("A");   // L
+    m_bind[9].scan = 0x11; m_bind[9].name = QStringLiteral("Z");   // R
+    m_bind[10].qt = Qt::Key_Return;    m_bind[10].name = QStringLiteral("Entrée");
+    m_bind[11].qt = Qt::Key_Backspace; m_bind[11].name = QStringLiteral("Retour arrière");
+    m_pad = 0;
+    saveKeymap();
+    emit keymapChanged();
+}
+
+void Emulator::loadKeymap() {
+    for (auto &b : m_bind) b = Binding();
+    const QJsonArray arr = QJsonDocument::fromJson(Prefs::instance()->keymap().toUtf8()).array();
+    if (arr.size() == 12) {
+        for (int i = 0; i < 12; ++i) {
+            const QJsonObject o = arr[i].toObject();
+            m_bind[i].scan = o.value("scan").toInt();
+            m_bind[i].qt = o.value("qt").toInt();
+            m_bind[i].name = o.value("name").toString();
         }
+        return;
     }
-    const uint32_t bit = 1u << id;
-    if (down) m_pad.fetch_or(bit); else m_pad.fetch_and(~bit);
-    return true;
+    resetKeys();
+}
+
+void Emulator::saveKeymap() {
+    QJsonArray arr;
+    for (const Binding &b : m_bind)
+        arr.append(QJsonObject{{"scan", b.scan}, {"qt", b.qt}, {"name", b.name}});
+    Prefs::instance()->setKeymap(QString::fromUtf8(QJsonDocument(arr).toJson(QJsonDocument::Compact)));
+}
+
+QStringList Emulator::keyLabels() const {
+    QStringList l;
+    for (const Binding &b : m_bind) l << (b.name.isEmpty() ? QStringLiteral("—") : b.name);
+    return l;
+}
+
+void Emulator::bindKey(int ui, int scanCode, int qtKey) {
+    if (ui < 0 || ui >= 12) return;
+    if (qtKey == Qt::Key_Enter) qtKey = Qt::Key_Return;
+    const int scan = scanCode > 0 ? scanCode : 0;
+    // une touche ne peut servir qu'à un seul bouton : on libère l'ancien
+    for (int i = 0; i < 12; ++i) {
+        const Binding &b = m_bind[i];
+        const bool same = scan ? (b.scan == scan) : (b.scan == 0 && b.qt == qtKey);
+        if (i != ui && same) m_bind[i] = Binding();
+    }
+    m_bind[ui].scan = scan;
+    m_bind[ui].qt = scan ? qtKey : qtKey;
+    m_bind[ui].name = keyDisplayName(qtKey);
+    m_pad = 0;
+    saveKeymap();
+    emit keymapChanged();
+}
+
+bool Emulator::keyEvent(int scanCode, int qtKey, bool down) {
+    if (qtKey == Qt::Key_Enter) qtKey = Qt::Key_Return;
+    for (int i = 0; i < 12; ++i) {
+        const Binding &b = m_bind[i];
+        if (!b.scan && !b.qt) continue;
+        const bool hit = b.scan ? (scanCode == b.scan) : (qtKey == b.qt);
+        if (!hit) continue;
+        const uint32_t bit = 1u << kUiButtons[i];
+        if (down) m_pad.fetch_or(bit); else m_pad.fetch_and(~bit);
+        return true;
+    }
+    return false;
 }
 
 void Emulator::touch(double nx, double ny, bool down) {
@@ -349,6 +422,20 @@ void Emulator::threadMain() {
         }
         const double speed = m_speed.load();
         m_host.fastForwarding = speed > 1.0;
+        {
+            bool pad = false;
+            m_padGamepad = pollGamepad(&pad);
+            if (pad != m_gamepad) {
+                QMetaObject::invokeMethod(
+                    this,
+                    [this, pad] {
+                        emit gamepadChanged();
+                        emit toast(pad ? QStringLiteral("Manette connectée") : QStringLiteral("Manette déconnectée"));
+                    },
+                    Qt::QueuedConnection);
+                m_gamepad = pad;
+            }
+        }
         m_host.runFrame();
         ++framesSinceDiag;
 

@@ -12,7 +12,9 @@ Popup {
     width: Math.min(560, parent ? parent.width - 40 : 560)
     height: Math.min(640, parent ? parent.height - 40 : 640)
     padding: 0
-    closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
+    property int capturing: -1
+    closePolicy: capturing >= 0 ? Popup.NoAutoClose : (Popup.CloseOnEscape | Popup.CloseOnPressOutside)
+    onClosed: capturing = -1
 
     background: Rectangle {
         radius: Theme.radius
@@ -142,11 +144,61 @@ Popup {
 
             Section { text: "Touches" }
             Text {
-                width: parent.width; wrapMode: Text.WordWrap; color: Theme.textDim; font.pixelSize: 13; lineHeight: 1.25
-                text: "Croix : flèches  •  A : X  •  B : W  •  X : S  •  Y : Q  •  L : A  •  R : Z  (clavier AZERTY, positions identiques en QWERTY)\n"
-                    + "Start : Entrée  •  Select : Retour arrière  •  Écran tactile : souris sur l'écran du bas\n"
-                    + "F5 / F8 sauvegarde et chargement rapides  •  P pause  •  Tab vitesse  •  M muet  •  F2 échanger les écrans\n"
-                    + "F3 disposition  •  F4 remplir  •  F6 modification des écrans  •  F10 masquer la barre  •  F11 plein écran"
+                width: parent.width; wrapMode: Text.WordWrap; color: Theme.textDim; font.pixelSize: 12
+                text: Emulator.gamepadConnected ? "Manette détectée : croix / stick gauche, boutons en disposition Nintendo, LB/RB (ou gâchettes) = L/R."
+                                                : "Aucune manette détectée (les manettes Xbox et compatibles sont reconnues automatiquement)."
+            }
+            Item {   // capte la prochaine touche pressée quand une ligne est en attente
+                id: keyCatcher
+                width: 1; height: 1
+                Keys.onPressed: function (e) {
+                    if (pop.capturing < 0) return
+                    if (e.key !== Qt.Key_Escape) Emulator.bindKey(pop.capturing, e.nativeScanCode, e.key)
+                    pop.capturing = -1
+                    e.accepted = true
+                }
+            }
+            Grid {
+                width: parent.width
+                columns: 2
+                columnSpacing: 16
+                rowSpacing: 6
+                Repeater {
+                    model: ["Haut", "Bas", "Gauche", "Droite", "A", "B", "X", "Y", "L", "R", "Start", "Select"]
+                    delegate: Item {
+                        id: keyRow
+                        required property int index
+                        required property string modelData
+                        width: (content.width - 16) / 2
+                        height: 34
+                        Text { anchors.verticalCenter: parent.verticalCenter; text: keyRow.modelData; color: Theme.text; font.pixelSize: 14 }
+                        Rectangle {
+                            anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
+                            width: Math.min(parent.width - 70, 150); height: 30; radius: 15
+                            readonly property bool waiting: pop.capturing === keyRow.index
+                            color: waiting ? Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, 0.30) : Qt.rgba(1, 1, 1, 0.08)
+                            border.color: waiting ? Theme.accent : Theme.border; border.width: 1
+                            Text {
+                                anchors.centerIn: parent; width: parent.width - 12; elide: Text.ElideRight; horizontalAlignment: Text.AlignHCenter
+                                text: parent.waiting ? "Appuie sur une touche…" : Emulator.keyLabels[keyRow.index]
+                                color: Theme.text; font.pixelSize: 12
+                            }
+                            MouseArea {
+                                anchors.fill: parent; cursorShape: Qt.PointingHandCursor
+                                onClicked: { pop.capturing = keyRow.index; keyCatcher.forceActiveFocus() }
+                            }
+                        }
+                    }
+                }
+            }
+            Flow {
+                width: parent.width; spacing: 8
+                PillButton { text: "Touches par défaut"; onClicked: Emulator.resetKeys() }
+            }
+            Text {
+                width: parent.width; wrapMode: Text.WordWrap; color: Theme.textDim; font.pixelSize: 12; lineHeight: 1.2
+                text: "Écran tactile : souris sur l'écran du bas  •  F5 / F8 sauvegarde et chargement rapides  •  P pause  •  Tab vitesse  •  M muet\n"
+                    + "F2 échanger les écrans  •  F3 disposition  •  F4 remplir  •  F6 modification des écrans  •  F10 masquer la barre  •  F11 plein écran"
             }
 
             Section { text: "Diagnostic" }
@@ -157,5 +209,4 @@ Popup {
             Item { width: 1; height: 8 }
         }
     }
-    onClosed: if (typeof keysItem !== "undefined") keysItem.forceActiveFocus()
 }

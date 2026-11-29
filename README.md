@@ -33,16 +33,24 @@ et place-le dans le dossier `cores`.
 
 ### Qualité d'image
 Netteté **Nette** (par défaut, « sharp bilinear »), **Lissée** ou **Pixels**, dans les réglages.
-La résolution interne de la 3D (x2, x3…) demande le rendu OpenGL du core : prévu pour une prochaine étape.
+La résolution interne de la 3D (x2, x3…) demande le rendu OpenGL du core : prévue pour une prochaine étape.
 
-### Touches (clavier AZERTY, positions identiques en QWERTY)
+### Touches et manette
+Par défaut (clavier AZERTY, positions identiques en QWERTY) :
+
 | DS | Clavier | | DS | Clavier |
 |---|---|---|---|---|
 | Croix | Flèches | | L / R | A / Z |
 | A / B | X / W | | Start | Entrée |
 | X / Y | S / Q | | Select | Retour arrière |
 
-`F5` / `F8` sauvegarde / chargement rapides · `P` pause · `Tab` vitesse (x1, x1,5, x2, x4) · `M` muet ·
+* **Reconfigurer** : Réglages (`F9`) → section *Touches* → clique sur un bouton, puis appuie sur la touche voulue
+  (`Échap` annule). Une touche ne sert qu'à un seul bouton. « Touches par défaut » remet tout à zéro.
+* **Manette Xbox / compatible XInput** : détectée toute seule, même branchée en cours de jeu. Croix ou stick gauche,
+  boutons en disposition Nintendo (B Xbox = A DS, A Xbox = B DS, Y = X, X = Y), `LB`/`RB` ou gâchettes = L/R,
+  `Start` / `Back` = Start / Select.
+
+Raccourcis : `F5` / `F8` sauvegarde / chargement rapides · `P` pause · `Tab` vitesse (x1, x1,5, x2, x4) · `M` muet ·
 `F9` réglages · `F10` masquer la barre · `F11` plein écran (la barre réapparaît au bord gauche).
 
 ## Pour les développeurs
@@ -50,7 +58,7 @@ La résolution interne de la 3D (x2, x3…) demande le rendu OpenGL du core : pr
 * Faux core de test (sans émulateur) : `-DGLASSDS_TESTCORE=ON`, puis `GLASSDS_CORE=chemin/testcore_libretro.so`
 * Options de test : `--selftest`, `--screenshot fichier.png`, `--dev-actions layout,edit`, `--dev-theme 2`
 * Structure : `src/libretro_host.*` (chargement du core), `src/emulator.*` (thread, son, entrées, sauvegardes),
-  `src/screen_item.*` (affichage d'un écran), `qml/` (interface).
+  `src/gamepad.*` (manette), `src/screen_item.*` (affichage d'un écran), `qml/` (interface).
 
 ## Licences
 Code de GlassDS : à toi de choisir. `third_party/libretro/libretro.h` : MIT. Qt : LGPLv3. Le core melonDS : GPLv3 (programme séparé chargé à l'exécution).

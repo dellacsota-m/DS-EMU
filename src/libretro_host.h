@@ -10,6 +10,7 @@
 #include <cstdint>
 #include <functional>
 
+#include "gl_backend.h"
 #include "libretro.h"
 
 struct CoreOption {
@@ -36,6 +37,9 @@ public:
 
     QString systemDir, saveDir;
     bool fastForwarding = false;
+    int renderScale = 1;         // 1 = rendu logiciel ; 2..8 = OpenGL (résolution interne x N)
+    GlBackend *gl = nullptr;     // fourni par l'appli pour le rendu OpenGL
+    bool usingOpenGL() const { return m_hwRequested; }
 
     bool loadCore(const QString &path, QString *error);
     bool loadGame(const QString &romPath, QString *error);
@@ -62,6 +66,8 @@ public:
 
 private:
     static bool envCb(unsigned cmd, void *data);
+    static uintptr_t hwFbo();
+    static retro_proc_address_t hwProc(const char *sym);
     static void videoCb(const void *data, unsigned w, unsigned h, size_t pitch);
     static void audioCb(int16_t l, int16_t r);
     static size_t audioBatchCb(const int16_t *data, size_t frames);
@@ -82,6 +88,9 @@ private:
     QByteArray m_corePathUtf8, m_systemUtf8, m_saveUtf8;
     QByteArray m_romData;
     QByteArray m_romPathUtf8;
+
+    retro_hw_render_callback m_hw{};
+    bool m_hwRequested = false;
 
     retro_pixel_format m_pixelFormat = RETRO_PIXEL_FORMAT_0RGB1555;
     double m_fps = 60.0, m_sampleRate = 32768.0;

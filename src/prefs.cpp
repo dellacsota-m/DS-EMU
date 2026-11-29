@@ -23,6 +23,7 @@ Prefs::Prefs() {
     m_volume = qBound(0, m_settings.value("volume", 80).toInt(), 100);
     m_muted = m_settings.value("muted", false).toBool();
     m_layout = m_settings.value("layout").toString();
+    m_scale3d = qBound(1, m_settings.value("scale3d", 1).toInt(), 4);
     m_keymap = m_settings.value("keymap").toString();
     m_lastDir = m_settings.value("lastDir").toString();
 }

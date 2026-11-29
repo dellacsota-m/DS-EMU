@@ -22,6 +22,7 @@ class Prefs : public QObject {
     Q_PROPERTY(int volume READ volume WRITE setVolume NOTIFY volumeChanged)
     Q_PROPERTY(bool muted READ muted WRITE setMuted NOTIFY mutedChanged)
     Q_PROPERTY(QString layout READ layout WRITE setLayout NOTIFY layoutChanged)
+    Q_PROPERTY(int scale3d READ scale3d WRITE setScale3d NOTIFY scale3dChanged)
     Q_PROPERTY(QString keymap READ keymap WRITE setKeymap NOTIFY keymapChanged)
     Q_PROPERTY(QString lastDir READ lastDir WRITE setLastDir NOTIFY lastDirChanged)
 
@@ -39,6 +40,7 @@ public:
     int volume() const { return m_volume; }
     bool muted() const { return m_muted; }
     QString layout() const { return m_layout; }
+    int scale3d() const { return m_scale3d; }
     QString keymap() const { return m_keymap; }
     QString lastDir() const { return m_lastDir; }
 
@@ -52,6 +54,7 @@ public:
     void setVolume(int v) { set(m_volume, qBound(0, v, 100), "volume", &Prefs::volumeChanged); }
     void setMuted(bool v) { set(m_muted, v, "muted", &Prefs::mutedChanged); }
     void setLayout(const QString &v) { set(m_layout, v, "layout", &Prefs::layoutChanged); }
+    void setScale3d(int v) { set(m_scale3d, qBound(1, v, 4), "scale3d", &Prefs::scale3dChanged); }
     void setKeymap(const QString &v) { set(m_keymap, v, "keymap", &Prefs::keymapChanged); }
     void setLastDir(const QString &v) { set(m_lastDir, v, "lastDir", &Prefs::lastDirChanged); }
 
@@ -66,6 +69,7 @@ signals:
     void volumeChanged();
     void mutedChanged();
     void layoutChanged();
+    void scale3dChanged();
     void keymapChanged();
     void lastDirChanged();
 
@@ -79,7 +83,7 @@ private:
     }
 
     QSettings m_settings;
-    int m_theme, m_filter, m_volume;
+    int m_theme, m_filter, m_volume, m_scale3d;
     bool m_blur, m_ambient, m_autoFit, m_lockRatio, m_snap, m_muted;
     QString m_layout, m_lastDir, m_keymap;
 };

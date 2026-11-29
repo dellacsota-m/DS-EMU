@@ -10,6 +10,7 @@
 #include "prefs.h"
 
 int main(int argc, char *argv[]) {
+    QCoreApplication::setAttribute(Qt::AA_UseDesktopOpenGL);  // contexte OpenGL « bureau » pour le rendu 3D du core
     QGuiApplication app(argc, argv);
     QGuiApplication::setOrganizationName("GlassDS");
     QGuiApplication::setApplicationName("GlassDS");
@@ -24,6 +25,8 @@ int main(int argc, char *argv[]) {
     QCommandLineOption selftest("selftest", "Test automatique du moteur (développement)");
     parser.addOption(selftest);
     QCommandLineOption devActions("dev-actions", "Actions QML à enchaîner (développement), ex: layout,edit", "liste");
+    QCommandLineOption devScale("dev-scale", "Résolution 3D 1..4 (développement)", "n");
+    parser.addOption(devScale);
     QCommandLineOption devTheme("dev-theme", "Forcer un style (développement)", "n");
     parser.addOption(devActions);
     parser.addOption(devTheme);
@@ -38,6 +41,7 @@ int main(int argc, char *argv[]) {
     const QStringList args = parser.positionalArguments();
     if (!args.isEmpty()) QTimer::singleShot(0, [rom = args.first()] { Emulator::instance()->loadRom(rom); });
 
+    if (parser.isSet(devScale)) Prefs::instance()->setScale3d(parser.value(devScale).toInt());
     if (parser.isSet(devTheme)) Prefs::instance()->setTheme(parser.value(devTheme).toInt());
     if (parser.isSet(devActions)) {
         const QStringList acts = parser.value(devActions).split(',');

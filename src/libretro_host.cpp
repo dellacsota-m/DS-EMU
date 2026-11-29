@@ -5,6 +5,7 @@
 #include <QRegularExpression>
 #include <cstdarg>
 #include <cstdio>
+#include <algorithm>
 #include <cstring>
 
 static LibretroHost *s_self = nullptr;
@@ -114,10 +115,21 @@ bool LibretroHost::loadGame(const QString &romPath, QString *error) {
             *error = QStringLiteral("Le core a refusé la ROM (BIOS/firmware manquant dans le dossier « system » ?).");
         return false;
     }
-    m_gameLoaded = true;
     retro_system_av_info av;
     std::memset(&av, 0, sizeof(av));
     c_get_av_info(&av);
+    if (m_hwRequested) {
+        QString glErr;
+        const unsigned w = std::max<unsigned>(av.geometry.max_width, 256u * unsigned(renderScale));
+        const unsigned h = std::max<unsigned>(av.geometry.max_height, 384u * unsigned(renderScale));
+        if (!gl || !gl->create(w, h, m_hw.depth, m_hw.stencil, &glErr)) {
+            c_unload_game();
+            if (error) *error = glErr.isEmpty() ? QStringLiteral("OpenGL indisponible.") : glErr;
+            return false;
+        }
+        if (m_hw.context_reset) m_hw.context_reset();
+    }
+    m_gameLoaded = true;
     m_fps = av.timing.fps;
     m_sampleRate = av.timing.sample_rate;
     applyOverrides();
@@ -128,6 +140,12 @@ void LibretroHost::unload() {
     if (m_gameLoaded) {
         c_unload_game();
         m_gameLoaded = false;
+    }
+    if (m_hwRequested) {
+        if (m_hw.context_destroy) m_hw.context_destroy();
+        if (gl) gl->destroy();
+        m_hwRequested = false;
+        std::memset(&m_hw, 0, sizeof(m_hw));
     }
     if (m_coreLoaded) {
         c_deinit();
@@ -234,6 +252,16 @@ void LibretroHost::applyOverrides() {
         } else if (o.key.contains(QLatin1String("screen_gap"))) {
             for (const QString &v : o.values)
                 if (norm(v) == QLatin1String("0") || norm(v) == QLatin1String("0px")) o.value = v;
+        } else if (o.key.endsWith(QLatin1String("opengl_renderer"))) {
+            o.value = renderScale > 1 ? QStringLiteral("enabled") : QStringLiteral("disabled");
+        } else if (o.key.contains(QLatin1String("render_mode"))) {
+            for (const QString &v : o.values) {
+                const bool isGl = norm(v).contains(QLatin1String("opengl"));
+                if (isGl == (renderScale > 1)) o.value = v;
+            }
+        } else if (o.key.contains(QLatin1String("opengl_resolution")) && renderScale > 1) {
+            for (const QString &v : o.values)
+                if (v.trimmed().startsWith(QString::number(renderScale) + QLatin1Char('x'))) o.value = v;
         }
         o.valueUtf8 = o.value.toUtf8();
     }
@@ -258,6 +286,19 @@ bool LibretroHost::envCb(unsigned cmd, void *data) {
 
 bool LibretroHost::handleEnv(unsigned cmd, void *data) {
     switch (cmd) {
+    case RETRO_ENVIRONMENT_SET_HW_RENDER: {
+        auto *cb = static_cast<retro_hw_render_callback *>(data);
+        if (!gl || renderScale <= 1 || !gl->hasSurface() || cb->context_type != RETRO_HW_CONTEXT_OPENGL_CORE) return false;
+        cb->get_current_framebuffer = &LibretroHost::hwFbo;
+        cb->get_proc_address = &LibretroHost::hwProc;
+        m_hw = *cb;
+        m_hwRequested = true;
+        return true;
+    }
+    case RETRO_ENVIRONMENT_GET_PREFERRED_HW_RENDER:
+        if (!gl || renderScale <= 1) return false;
+        *static_cast<unsigned *>(data) = RETRO_HW_CONTEXT_OPENGL_CORE;
+        return true;
     case RETRO_ENVIRONMENT_SET_ROTATION: return true;
     case RETRO_ENVIRONMENT_GET_OVERSCAN: *static_cast<bool *>(data) = false; return true;
     case RETRO_ENVIRONMENT_GET_CAN_DUPE: *static_cast<bool *>(data) = true; return true;
@@ -356,8 +397,21 @@ bool LibretroHost::handleEnv(unsigned cmd, void *data) {
     }
 }
 
+uintptr_t LibretroHost::hwFbo() { return (s_self && s_self->gl) ? s_self->gl->currentFbo() : 0; }
+retro_proc_address_t LibretroHost::hwProc(const char *sym) {
+    return (s_self && s_self->gl) ? reinterpret_cast<retro_proc_address_t>(s_self->gl->procAddress(sym)) : nullptr;
+}
+
 void LibretroHost::videoCb(const void *data, unsigned w, unsigned h, size_t pitch) {
     LibretroHost *s = s_self;
+    if (s && data == RETRO_HW_FRAME_BUFFER_VALID && s->m_hwRequested && s->gl && s->gl->isCreated() && w && h) {
+        QImage img = s->gl->readback(w, h, s->m_hw.bottom_left_origin);
+        if (!img.isNull()) {
+            s->m_lastSize = img.size();
+            if (s->onVideo) s->onVideo(img);
+        }
+        return;
+    }
     if (!s || !data || data == RETRO_HW_FRAME_BUFFER_VALID || w == 0 || h == 0) return;
     QImage img(int(w), int(h), QImage::Format_RGB32);
     const auto *src = static_cast<const uint8_t *>(data);

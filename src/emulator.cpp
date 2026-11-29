@@ -49,6 +49,7 @@ Emulator::Emulator() {
     QDir().mkpath(m_saveDir);
     m_host.systemDir = m_systemDir;
     m_host.saveDir = m_saveDir;
+    m_host.gl = &m_gl;
     m_host.onLog = [](const QString &s) { qInfo().noquote() << "[core]" << s; };
 
     loadKeymap();
@@ -172,7 +173,13 @@ void Emulator::loadRom(const QString &pathOrUrl) {
         emit toast(m_coreStatus);
         return;
     }
-    post([this, core, path] { doLoad(core, path); });
+    m_lastRom = path;
+    const int scale = Prefs::instance()->scale3d();
+    if (scale > 1) m_gl.prepareSurface();  // doit se faire dans le thread GUI
+    post([this, core, path, scale] { doLoad(core, path, scale); });
+}
+void Emulator::reloadRom() {
+    if (!m_lastRom.isEmpty()) loadRom(m_lastRom);
 }
 void Emulator::quickSave() { post([this] { doQuickSave(); }); }
 void Emulator::quickLoad() { post([this] { doQuickLoad(); }); }
@@ -306,14 +313,25 @@ void Emulator::runCommands() {
     for (auto &c : cmds) c();
 }
 
-void Emulator::doLoad(const QString &core, const QString &rom) {
+void Emulator::doLoad(const QString &core, const QString &rom, int scale) {
     doUnload();
     QString err;
-    if (!m_host.loadCore(core, &err) || !m_host.loadGame(rom, &err)) {
-        m_host.unload();
+    bool ok = false;
+    for (int attempt = 0; attempt < 2 && !ok; ++attempt) {
+        m_host.renderScale = attempt == 0 ? scale : 1;
+        ok = m_host.loadCore(core, &err) && m_host.loadGame(rom, &err);
+        if (!ok) {
+            m_host.unload();
+            if (scale <= 1) break;
+            if (attempt == 0) toastLater(QStringLiteral("OpenGL indisponible : retour au rendu logiciel (") + err + QLatin1Char(')'));
+        }
+    }
+    if (!ok) {
         toastLater(err);
         return;
     }
+    if (scale > 1 && !m_host.usingOpenGL() && m_host.renderScale == scale)
+        toastLater(QStringLiteral("Ce core n'a pas activé le rendu OpenGL : résolution 3D native."));
     m_romBase = QFileInfo(rom).completeBaseName();
     m_sramPath = QDir(m_saveDir).filePath(m_romBase + ".sav");
     QFile f(m_sramPath);
@@ -452,7 +470,7 @@ void Emulator::threadMain() {
         if (now - lastDiag >= 1000.0) {
             const double fps = framesSinceDiag * 1000.0 / (now - lastDiag);
             const QSize sz = m_host.lastFrameSize();
-            const QString d = QStringLiteral("%1 • image %2×%3 • %4 images/s (cible %5) • son %6 Hz • vitesse x%7")
+            QString d = QStringLiteral("%1 • image %2×%3 • %4 images/s (cible %5) • son %6 Hz • vitesse x%7")
                                   .arg(m_host.coreName())
                                   .arg(sz.width())
                                   .arg(sz.height())
@@ -460,6 +478,8 @@ void Emulator::threadMain() {
                                   .arg(m_host.fps() * speed, 0, 'f', 1)
                                   .arg(int(m_host.sampleRate()))
                                   .arg(speed);
+            d += m_host.usingOpenGL() ? QStringLiteral(" • 3D OpenGL x%1").arg(m_host.renderScale)
+                                      : QStringLiteral(" • 3D logicielle");
             lastDiag = now;
             framesSinceDiag = 0;
             QMetaObject::invokeMethod(

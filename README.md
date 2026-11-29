@@ -19,7 +19,7 @@ et place-le dans le dossier `cores`.
 
 * **Ouvrir un jeu** : glisse la ROM `.nds` dans la fenêtre, ou `Ctrl+O`, ou `GlassDS.exe MonJeu.nds`.
 * **BIOS / firmware** : le core peut en avoir besoin (`bios7.bin`, `bios9.bin`, `firmware.bin`).
-  Mets-les dans le dossier `system` (bouton « Dossier des BIOS » dans les réglages). Si le jeu refuse de démarrer, c'est la première chose à vérifier.
+  Mets-les dans le dossier `system` ou dans `system/melonDS DS` (bouton « Dossier des BIOS » dans les réglages). Si le jeu refuse de démarrer, c'est la première chose à vérifier.
 * **Sauvegardes** : dans `saves/` (`MonJeu.sav` = sauvegarde du jeu, `MonJeu.state` = sauvegarde rapide).
   Tes anciens `.dsv` de DeSmuME se convertissent avec `python dsv_vers_sav.py MonJeu.dsv`.
 
@@ -33,7 +33,10 @@ et place-le dans le dossier `cores`.
 
 ### Qualité d'image
 Netteté **Nette** (par défaut, « sharp bilinear »), **Lissée** ou **Pixels**, dans les réglages.
-La résolution interne de la 3D (x2, x3…) demande le rendu OpenGL du core : prévue pour une prochaine étape.
+**Résolution de la 3D** (Réglages → Native / x2 / x3 / x4) : le core dessine les décors et personnages 3D à une résolution
+plus élevée via OpenGL, ce qui rend le plein écran bien plus net. Les décors 2D, sprites et textes restent en basse résolution
+(c'est la limite de l'émulation). Le jeu redémarre à chaque changement (les sauvegardes du jeu sont conservées).
+Si OpenGL n'est pas disponible, l'appli revient toute seule au rendu logiciel et te le signale.
 
 ### Touches et manette
 Par défaut (clavier AZERTY, positions identiques en QWERTY) :

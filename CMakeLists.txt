@@ -8,7 +8,7 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 find_package(Qt6 6.4 REQUIRED COMPONENTS Core Gui Qml Quick QuickControls2 Multimedia)
 qt_standard_project_setup()
 
-qt_add_executable(glassds WIN32 src/main.cpp src/libretro_host.cpp src/audio_out.cpp src/gamepad.cpp)
+qt_add_executable(glassds WIN32 src/main.cpp src/libretro_host.cpp src/audio_out.cpp src/gamepad.cpp src/gl_backend.cpp)
 
 set(GLASS_QML
     Main.qml ScreensLayer.qml ScreenPanel.qml SideBar.qml IconButton.qml Icon.qml GlassPanel.qml

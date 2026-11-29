@@ -10,6 +10,7 @@
 #include <functional>
 #include <thread>
 
+#include "gl_backend.h"
 #include "libretro_host.h"
 
 class AudioOut;
@@ -60,6 +61,7 @@ public:
     void setMuted(bool m);
 
     Q_INVOKABLE void loadRom(const QString &pathOrUrl);
+    Q_INVOKABLE void reloadRom();  // relance le jeu courant (ex. après un changement de résolution 3D)
     Q_INVOKABLE void quickSave();
     Q_INVOKABLE void quickLoad();
     Q_INVOKABLE void reset();
@@ -98,14 +100,16 @@ private:
     // --- code exécuté dans le thread d'émulation uniquement
     void threadMain();
     void runCommands();
-    void doLoad(const QString &core, const QString &rom);
+    void doLoad(const QString &core, const QString &rom, int scale);
     void doUnload();
     void flushSram();
     void doQuickSave();
     void doQuickLoad();
     QString statePath() const;
 
+    GlBackend m_gl;
     LibretroHost m_host;
+    QString m_lastRom;  // thread GUI
     std::thread m_thread;
     std::atomic<bool> m_quit{false};
     QMutex m_cmdMutex;

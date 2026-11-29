@@ -107,6 +107,12 @@ Popup {
             ChoiceRow { text: "Style glass"; options: Theme.names; current: Prefs.theme; onPicked: function (i) { Prefs.theme = i } }
             ChoiceRow { text: "Netteté de l'image"; options: ["Nette", "Lissée", "Pixels"]; current: Prefs.filter
                         onPicked: function (i) { Prefs.filter = i } }
+            ChoiceRow { text: "Résolution de la 3D (jeu redémarré à chaque changement)"; options: ["Native", "x2", "x3", "x4"]; current: Prefs.scale3d - 1
+                        onPicked: function (i) { Prefs.scale3d = i + 1; if (Emulator.running) Emulator.reloadRom() } }
+            Text {
+                width: parent.width; wrapMode: Text.WordWrap; color: Theme.textDim; font.pixelSize: 12
+                text: "Ne change que la 3D (décors 2D et textes restent en basse résolution). Demande une carte graphique correcte ; en cas de problème, remets « Native »."
+            }
             ToggleRow { text: "Effet verre dépoli (flou derrière les panneaux)"; checked: Prefs.blur; onToggled: function (v) { Prefs.blur = v } }
             ToggleRow { text: "Ambiance : fond flou aux couleurs du jeu"; checked: Prefs.ambient; onToggled: function (v) { Prefs.ambient = v } }
 

@@ -1,0 +1,27 @@
+#include "prefs.h"
+
+#include <QQmlEngine>
+
+Prefs *Prefs::instance() {
+    static Prefs *p = new Prefs;
+    return p;
+}
+
+Prefs *Prefs::create(QQmlEngine *, QJSEngine *) {
+    QQmlEngine::setObjectOwnership(instance(), QQmlEngine::CppOwnership);
+    return instance();
+}
+
+Prefs::Prefs() {
+    m_theme = qBound(0, m_settings.value("theme", 0).toInt(), 3);
+    m_filter = qBound(0, m_settings.value("filter", 0).toInt(), 2);
+    m_blur = m_settings.value("blur", true).toBool();
+    m_ambient = m_settings.value("ambient", true).toBool();
+    m_autoFit = m_settings.value("autoFit", true).toBool();
+    m_lockRatio = m_settings.value("lockRatio", true).toBool();
+    m_snap = m_settings.value("snap", true).toBool();
+    m_volume = qBound(0, m_settings.value("volume", 80).toInt(), 100);
+    m_muted = m_settings.value("muted", false).toBool();
+    m_layout = m_settings.value("layout").toString();
+    m_lastDir = m_settings.value("lastDir").toString();
+}

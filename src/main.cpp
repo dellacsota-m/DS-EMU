@@ -1,0 +1,72 @@
+#include <QCommandLineParser>
+#include <QGuiApplication>
+#include <QQmlApplicationEngine>
+#include <QQuickStyle>
+#include <QQuickWindow>
+#include <QTimer>
+#include <QUrl>
+
+#include "emulator.h"
+#include "prefs.h"
+
+int main(int argc, char *argv[]) {
+    QGuiApplication app(argc, argv);
+    QGuiApplication::setOrganizationName("GlassDS");
+    QGuiApplication::setApplicationName("GlassDS");
+    QQuickStyle::setStyle("Basic");
+
+    QCommandLineParser parser;
+    parser.setApplicationDescription("GlassDS - interface moderne pour émulateur Nintendo DS");
+    parser.addHelpOption();
+    parser.addPositionalArgument("rom", "ROM Nintendo DS à ouvrir (optionnel)");
+    QCommandLineOption shot("screenshot", "Capture d'écran (test) puis quitter", "fichier");
+    QCommandLineOption wait("screenshot-delay", "Délai avant capture (ms)", "ms", "2500");
+    QCommandLineOption selftest("selftest", "Test automatique du moteur (développement)");
+    parser.addOption(selftest);
+    QCommandLineOption devActions("dev-actions", "Actions QML à enchaîner (développement), ex: layout,edit", "liste");
+    QCommandLineOption devTheme("dev-theme", "Forcer un style (développement)", "n");
+    parser.addOption(devActions);
+    parser.addOption(devTheme);
+    parser.addOption(shot);
+    parser.addOption(wait);
+    parser.process(app);
+
+    QQmlApplicationEngine engine;
+    engine.load(QUrl(QStringLiteral("qrc:/GlassDS/Main.qml")));
+    if (engine.rootObjects().isEmpty()) return 1;
+
+    const QStringList args = parser.positionalArguments();
+    if (!args.isEmpty()) QTimer::singleShot(0, [rom = args.first()] { Emulator::instance()->loadRom(rom); });
+
+    if (parser.isSet(devTheme)) Prefs::instance()->setTheme(parser.value(devTheme).toInt());
+    if (parser.isSet(devActions)) {
+        const QStringList acts = parser.value(devActions).split(',');
+        for (int i = 0; i < acts.size(); ++i)
+            QTimer::singleShot(600 + 250 * i, [&engine, a = acts[i]] {
+                QMetaObject::invokeMethod(engine.rootObjects().first(), "doAction", Q_ARG(QVariant, a));
+            });
+    }
+    if (parser.isSet(selftest)) {
+        Emulator *e = Emulator::instance();
+        QTimer::singleShot(1000, [e] { e->touch(0.5, 0.5, true); });
+        QTimer::singleShot(1300, [e] { e->releaseTouch(); });
+        QTimer::singleShot(1500, [e] { e->quickSave(); });
+        QTimer::singleShot(2000, [e] { e->setSpeed(4); });
+        QTimer::singleShot(2800, [e] { e->quickLoad(); e->setSpeed(1.5); });
+        QTimer::singleShot(3300, [e] { e->setPaused(true); });
+        QTimer::singleShot(3800, [e] { e->setPaused(false); });
+        QTimer::singleShot(5000, [e, &app] {
+            qInfo().noquote() << "[selftest]" << e->diagnostics();
+            app.quit();
+        });
+        QObject::connect(e, &Emulator::toast, [](const QString &m) { qInfo().noquote() << "[toast]" << m; });
+    }
+    if (parser.isSet(shot)) {
+        QTimer::singleShot(parser.value(wait).toInt(), [&engine, &app, file = parser.value(shot)] {
+            auto *w = qobject_cast<QQuickWindow *>(engine.rootObjects().first());
+            if (w) w->grabWindow().save(file);
+            app.quit();
+        });
+    }
+    return app.exec();
+}

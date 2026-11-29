@@ -1,0 +1,67 @@
+name: Build Windows
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Installer Qt
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: '6.7.3'
+          host: windows
+          target: desktop
+          arch: win64_msvc2019_64
+          modules: 'qtmultimedia'
+          cache: true
+
+      - name: Configurer
+        shell: pwsh
+        run: cmake -S . -B build -G "Visual Studio 17 2022" -A x64 -DCMAKE_PREFIX_PATH="$env:QT_ROOT_DIR"
+
+      - name: Compiler
+        shell: pwsh
+        run: cmake --build build --config Release --parallel
+
+      - name: Rassembler l'appli et les DLL Qt
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force dist/GlassDS | Out-Null
+          Copy-Item build/Release/GlassDS.exe dist/GlassDS/
+          windeployqt --release --no-translations --compiler-runtime --qmldir qml dist/GlassDS/GlassDS.exe
+          New-Item -ItemType Directory -Force dist/GlassDS/cores, dist/GlassDS/system, dist/GlassDS/saves | Out-Null
+          Copy-Item tools/dsv_vers_sav.py dist/GlassDS/
+          Copy-Item README.md dist/GlassDS/LISEZMOI.md
+
+      - name: Télécharger le core melonDS (libretro)
+        shell: pwsh
+        run: |
+          $ok = $false
+          foreach ($name in @('melondsds', 'melonds')) {
+            try {
+              Invoke-WebRequest "https://buildbot.libretro.com/nightly/windows/x86_64/latest/${name}_libretro.dll.zip" -OutFile core.zip
+              Expand-Archive core.zip -DestinationPath dist/GlassDS/cores -Force
+              Write-Host "Core $name téléchargé"
+              $ok = $true
+              break
+            } catch {
+              Write-Host "Core $name indisponible : $_"
+            }
+          }
+          if (-not $ok) { Write-Host "::warning::Aucun core melonDS téléchargé : à ajouter à la main dans cores/" }
+
+      - name: Archive
+        shell: pwsh
+        run: Compress-Archive -Path dist/GlassDS -DestinationPath GlassDS-windows.zip
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: GlassDS-windows
+          path: GlassDS-windows.zip

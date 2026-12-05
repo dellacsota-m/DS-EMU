@@ -41,6 +41,10 @@ ApplicationWindow {
         case "swap": screens.swapped = !screens.swapped; say("Écrans échangés"); break
         case "layout": screens.nextPreset(); break
         case "fit": screens.fitToArea(); say("Écrans agrandis au maximum"); break
+        case "cinema":
+            screens.manualCinema = !screens.manualCinema
+            say(screens.manualCinema ? "Mode cinéma" : "Mode cinéma désactivé")
+            break
         case "edit":
             editMode = !editMode
             say(editMode ? "Modification des écrans : glisse pour déplacer, poignées pour redimensionner" : "Modification terminée")
@@ -107,6 +111,7 @@ ApplicationWindow {
         x: win.barShown ? 12 : -width - 24
         editMode: win.editMode
         presetIndex: screens.presetIndex
+        cinema: screens.cinemaActive
         Behavior on x { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
         HoverHandler { id: barHover }
         onAction: function (name) { win.doAction(name) }
@@ -160,6 +165,7 @@ ApplicationWindow {
     Shortcut { sequence: "F2"; onActivated: win.doAction("swap") }
     Shortcut { sequence: "F3"; onActivated: win.doAction("layout") }
     Shortcut { sequence: "F4"; onActivated: win.doAction("fit") }
+    Shortcut { sequence: "F7"; onActivated: win.doAction("cinema") }
     Shortcut { sequence: "F6"; onActivated: win.doAction("edit") }
     Shortcut { sequence: "F9"; onActivated: win.doAction("settings") }
     Shortcut { sequence: "F10"; onActivated: win.barPinned = !win.barPinned }

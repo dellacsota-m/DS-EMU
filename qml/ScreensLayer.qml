@@ -15,6 +15,18 @@ Item {
     property alias topSurface: topPanel.surface
     signal toast(string text)
 
+    // Mode cinéma : l'écran du haut occupe toute la zone, celui du bas est masqué (et inactif).
+    // Déclenché à la main (bouton / F7) ou automatiquement quand une cinématique est détectée.
+    property bool manualCinema: false
+    readonly property bool cinemaActive: !editMode && (manualCinema || (Prefs.autoCinema && Emulator.cinematic))
+    property bool animate: false
+    readonly property rect cinemaRect: {
+        var w = Math.min(width, height * ar), h = w / ar
+        return Qt.rect((width - w) / 2, (height - h) / 2, w, h)
+    }
+    onCinemaActiveChanged: { animate = true; animTimer.restart() }
+    Timer { id: animTimer; interval: 420; onTriggered: root.animate = false }
+
     property var model: ({ top: { cx: 0.5, cy: 0.25, wf: 0.5, hf: 0.5 }, bottom: { cx: 0.5, cy: 0.75, wf: 0.5, hf: 0.5 } })
 
     // ---------------------------------------------------------------- géométrie
@@ -150,8 +162,17 @@ Item {
         z: 1
         screenIndex: root.swapped ? 1 : 0
         editing: root.editMode
-        readonly property rect r: root.initialized ? root.pxRect(root.model.top) : Qt.rect(0, 0, 0, 0)
+        readonly property bool cinemaMain: screenIndex === 0   // l'écran « du haut » de la DS grandit, l'autre se cache
+        readonly property rect r: !root.initialized ? Qt.rect(0, 0, 0, 0)
+                                  : (root.cinemaActive && cinemaMain ? root.cinemaRect : root.pxRect(root.model.top))
         x: r.x; y: r.y; width: r.width; height: r.height
+        opacity: root.cinemaActive && !cinemaMain ? 0 : 1
+        enabled: !(root.cinemaActive && !cinemaMain)
+        Behavior on opacity { enabled: root.animate; NumberAnimation { duration: 260 } }
+        Behavior on x { enabled: root.animate; NumberAnimation { duration: 300; easing.type: Easing.InOutCubic } }
+        Behavior on y { enabled: root.animate; NumberAnimation { duration: 300; easing.type: Easing.InOutCubic } }
+        Behavior on width { enabled: root.animate; NumberAnimation { duration: 300; easing.type: Easing.InOutCubic } }
+        Behavior on height { enabled: root.animate; NumberAnimation { duration: 300; easing.type: Easing.InOutCubic } }
         onRaised: z = ++root.zCounter
         onMoveRect: function (nr) { root.applyUser("top", root.snapMove(nr, root.pxRect(root.model.bottom))) }
         onResizeRect: function (nr) { root.applyUser("top", nr) }
@@ -161,8 +182,17 @@ Item {
         z: 2
         screenIndex: root.swapped ? 0 : 1
         editing: root.editMode
-        readonly property rect r: root.initialized ? root.pxRect(root.model.bottom) : Qt.rect(0, 0, 0, 0)
+        readonly property bool cinemaMain: screenIndex === 0
+        readonly property rect r: !root.initialized ? Qt.rect(0, 0, 0, 0)
+                                  : (root.cinemaActive && cinemaMain ? root.cinemaRect : root.pxRect(root.model.bottom))
         x: r.x; y: r.y; width: r.width; height: r.height
+        opacity: root.cinemaActive && !cinemaMain ? 0 : 1
+        enabled: !(root.cinemaActive && !cinemaMain)
+        Behavior on opacity { enabled: root.animate; NumberAnimation { duration: 260 } }
+        Behavior on x { enabled: root.animate; NumberAnimation { duration: 300; easing.type: Easing.InOutCubic } }
+        Behavior on y { enabled: root.animate; NumberAnimation { duration: 300; easing.type: Easing.InOutCubic } }
+        Behavior on width { enabled: root.animate; NumberAnimation { duration: 300; easing.type: Easing.InOutCubic } }
+        Behavior on height { enabled: root.animate; NumberAnimation { duration: 300; easing.type: Easing.InOutCubic } }
         onRaised: z = ++root.zCounter
         onMoveRect: function (nr) { root.applyUser("bottom", root.snapMove(nr, root.pxRect(root.model.top))) }
         onResizeRect: function (nr) { root.applyUser("bottom", nr) }

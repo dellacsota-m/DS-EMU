@@ -32,11 +32,20 @@ et place-le dans le dossier `cores`.
 * **Ambiance** : un fond flou aux couleurs du jeu remplit les zones autour des écrans, pour qu'il n'y ait jamais de grand vide noir.
 
 ### Qualité d'image
-Netteté **Nette** (par défaut, « sharp bilinear »), **Lissée** ou **Pixels**, dans les réglages.
+Netteté **Nette** (par défaut, « sharp bilinear »), **Lissée**, **Pixels** ou **HD (4K)**, dans les réglages.
+**HD (4K)** : rééchantillonnage bicubique avec accentuation locale, calculé par la carte graphique à la taille réelle de l'écran
+(très utile en 4K ou avec un écran presque plein). Plus net qu'un simple lissage et sans halos ; ce n'est pas un agrandissement par IA.
+Si le shader ne peut pas se charger, l'appli retombe sur « Lissée ». Il se combine avec la résolution de la 3D.
 **Résolution de la 3D** (Réglages → Native / x2 / x3 / x4) : le core dessine les décors et personnages 3D à une résolution
 plus élevée via OpenGL, ce qui rend le plein écran bien plus net. Les décors 2D, sprites et textes restent en basse résolution
 (c'est la limite de l'émulation). Le jeu redémarre à chaque changement (les sauvegardes du jeu sont conservées).
 Si OpenGL n'est pas disponible, l'appli revient toute seule au rendu logiciel et te le signale.
+
+### Mode cinéma
+Bouton « pellicule » (`F7`) : l'écran du haut passe en grand et celui du bas est masqué. Ça se fait aussi **tout seul pendant les
+cinématiques** : l'appli repère que l'écran du bas reste noir (plus d'une seconde) alors que celui du haut affiche une image, puis
+revient à ta disposition quand l'écran du bas se rallume. Désactivable dans les réglages (« Mode cinéma automatique »).
+La ligne de diagnostic des réglages indique « cinématique détectée » quand la détection est active.
 
 ### Touches et manette
 Par défaut (clavier AZERTY, positions identiques en QWERTY) :

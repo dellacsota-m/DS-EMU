@@ -15,11 +15,34 @@ Item {
     readonly property real ar: 256 / 192
     readonly property real minW: 96
 
+    // Filtre « HD » (4K) : l'écran est rendu à sa taille d'origine puis rééchantillonné par un shader
+    // (bicubique + accentuation) à la taille réelle d'affichage. Si le shader échoue, on retombe sur « Lissée ».
+    readonly property bool hd: Prefs.filter === 3
+    readonly property bool hdOk: hd && hdFx.status === ShaderEffect.Compiled
+
     ScreenItem {
         id: surfaceItem
         anchors.fill: parent
         screen: p.screenIndex
-        filterMode: Prefs.filter
+        filterMode: p.hd ? 1 : Prefs.filter
+    }
+    ShaderEffectSource {
+        id: hdSrc
+        sourceItem: p.hd ? surfaceItem : null
+        hideSource: p.hdOk
+        live: true
+        smooth: true
+        visible: false
+        textureSize: surfaceItem.sourceSize.width > 0 ? surfaceItem.sourceSize : Qt.size(256, 192)
+    }
+    ShaderEffect {
+        id: hdFx
+        anchors.fill: parent
+        visible: p.hd
+        property variant source: hdSrc
+        property vector2d texSize: Qt.vector2d(hdSrc.textureSize.width, hdSrc.textureSize.height)
+        property real sharpness: 0.35
+        fragmentShader: "qrc:/GlassDS/shaders/hd.frag.qsb"
     }
 
     // Écran tactile (bas) : la souris joue le rôle du stylet

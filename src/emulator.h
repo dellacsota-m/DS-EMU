@@ -32,6 +32,7 @@ class Emulator : public QObject {
     Q_PROPERTY(QString romName READ romName NOTIFY romChanged)
     Q_PROPERTY(QString diagnostics READ diagnostics NOTIFY diagnosticsChanged)
     Q_PROPERTY(QString coreStatus READ coreStatus NOTIFY romChanged)
+    Q_PROPERTY(bool cinematic READ cinematic NOTIFY cinematicChanged)
     Q_PROPERTY(QStringList keyLabels READ keyLabels NOTIFY keymapChanged)
     Q_PROPERTY(bool gamepadConnected READ gamepadConnected NOTIFY gamepadChanged)
     Q_PROPERTY(QString systemDir READ systemDir CONSTANT)
@@ -50,6 +51,7 @@ public:
     QString romName() const { return m_romName; }
     QString diagnostics() const { return m_diag; }
     QString coreStatus() const { return m_coreStatus; }
+    bool cinematic() const { return m_cinematic; }
     QStringList keyLabels() const;
     bool gamepadConnected() const { return m_gamepad; }
     QString systemDir() const { return m_systemDir; }
@@ -74,6 +76,7 @@ public:
     // Utilisé par ScreenItem (thread de rendu)
     quint64 frameSerial() const { return m_serial.load(); }
     QImage screenImage(int index);
+    QSize screenSize();
 
 signals:
     void runningChanged();
@@ -86,6 +89,7 @@ signals:
     void frameReady();
     void keymapChanged();
     void gamepadChanged();
+    void cinematicChanged();
     void toast(const QString &message);
 
 private:
@@ -95,6 +99,8 @@ private:
     QString findCore() const;
     void updateAudioVolume();
     void loadKeymap();
+    void analyzeFrame(const QImage &img);
+    void setCinematic(bool on);
     void saveKeymap();
 
     // --- code exécuté dans le thread d'émulation uniquement
@@ -127,6 +133,11 @@ private:
     QImage m_frame;
     std::atomic<quint64> m_serial{0};
     bool m_frameDirty = false;  // thread d'émulation
+
+    // détection de cinématiques (thread d'émulation, sauf m_cinematic = côté GUI)
+    bool m_cinematic = false;
+    bool m_cinWorker = false, m_cinCand = false;
+    double m_cinSince = 0;
 
     // entrées
     struct Binding { int scan = 0; int qt = 0; QString name; };

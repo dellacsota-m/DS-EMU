@@ -190,11 +190,12 @@ EXPORT void retro_run(void) {
     fill_rect((int)((frame_count * 3) % W), 0, 6, 192, 0xFFFFFF);
     fill_rect(0, 0, W, 2, 0xFFFFFF); fill_rect(0, 190, W, 2, 0xFFFFFF);
     fill_rect(0, 0, 2, 192, 0xFFFFFF); fill_rect(254, 0, 2, 192, 0xFFFFFF);
-    /* écran du bas : quadrillage orange */
+    /* écran du bas : quadrillage orange (noir entre les images 300 et 480 de chaque cycle de 600 = fausse « cinématique ») */
+    int cinematic = (frame_count % 600) >= 300 && (frame_count % 600) < 480;
     for (int y = 192; y < H; y++)
         for (int x = 0; x < W; x++) {
             int g = (x % 32 == 0) || ((y - 192) % 32 == 0);
-            frame_buf[y * W + x] = g ? 0xFFD080 : 0x603010;
+            frame_buf[y * W + x] = cinematic ? 0x000000 : (g ? 0xFFD080 : 0x603010);
         }
     /* boutons pressés = petits carrés en haut à gauche de l'écran du haut */
     for (unsigned id = 0; id < 12; id++)

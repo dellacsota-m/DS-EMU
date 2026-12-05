@@ -9,7 +9,14 @@
 
 ScreenItem::ScreenItem(QQuickItem *parent) : QQuickItem(parent) {
     setFlag(ItemHasContents, true);
-    connect(Emulator::instance(), &Emulator::frameReady, this, [this] { update(); });
+    connect(Emulator::instance(), &Emulator::frameReady, this, [this] {
+        const QSize sz = Emulator::instance()->screenSize();
+        if (sz != m_srcSize) {
+            m_srcSize = sz;
+            emit sourceSizeChanged();
+        }
+        update();
+    });
 }
 
 void ScreenItem::setScreen(int s) {

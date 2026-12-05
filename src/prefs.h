@@ -18,6 +18,7 @@ class Prefs : public QObject {
     Q_PROPERTY(bool ambient READ ambient WRITE setAmbient NOTIFY ambientChanged)
     Q_PROPERTY(bool autoFit READ autoFit WRITE setAutoFit NOTIFY autoFitChanged)
     Q_PROPERTY(bool lockRatio READ lockRatio WRITE setLockRatio NOTIFY lockRatioChanged)
+    Q_PROPERTY(bool autoCinema READ autoCinema WRITE setAutoCinema NOTIFY autoCinemaChanged)
     Q_PROPERTY(bool snap READ snap WRITE setSnap NOTIFY snapChanged)
     Q_PROPERTY(int volume READ volume WRITE setVolume NOTIFY volumeChanged)
     Q_PROPERTY(bool muted READ muted WRITE setMuted NOTIFY mutedChanged)
@@ -36,6 +37,7 @@ public:
     bool ambient() const { return m_ambient; }
     bool autoFit() const { return m_autoFit; }
     bool lockRatio() const { return m_lockRatio; }
+    bool autoCinema() const { return m_autoCinema; }
     bool snap() const { return m_snap; }
     int volume() const { return m_volume; }
     bool muted() const { return m_muted; }
@@ -50,6 +52,7 @@ public:
     void setAmbient(bool v) { set(m_ambient, v, "ambient", &Prefs::ambientChanged); }
     void setAutoFit(bool v) { set(m_autoFit, v, "autoFit", &Prefs::autoFitChanged); }
     void setLockRatio(bool v) { set(m_lockRatio, v, "lockRatio", &Prefs::lockRatioChanged); }
+    void setAutoCinema(bool v) { set(m_autoCinema, v, "autoCinema", &Prefs::autoCinemaChanged); }
     void setSnap(bool v) { set(m_snap, v, "snap", &Prefs::snapChanged); }
     void setVolume(int v) { set(m_volume, qBound(0, v, 100), "volume", &Prefs::volumeChanged); }
     void setMuted(bool v) { set(m_muted, v, "muted", &Prefs::mutedChanged); }
@@ -65,6 +68,7 @@ signals:
     void ambientChanged();
     void autoFitChanged();
     void lockRatioChanged();
+    void autoCinemaChanged();
     void snapChanged();
     void volumeChanged();
     void mutedChanged();
@@ -84,6 +88,6 @@ private:
 
     QSettings m_settings;
     int m_theme, m_filter, m_volume, m_scale3d;
-    bool m_blur, m_ambient, m_autoFit, m_lockRatio, m_snap, m_muted;
+    bool m_autoCinema, m_blur, m_ambient, m_autoFit, m_lockRatio, m_snap, m_muted;
     QString m_layout, m_lastDir, m_keymap;
 };

@@ -5,7 +5,7 @@ set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
 # Qt 6.5+ recommandé (effet de flou « verre »). Le build de dév Linux tolère 6.4 (flou désactivé automatiquement).
-find_package(Qt6 6.4 REQUIRED COMPONENTS Core Gui Qml Quick QuickControls2 Multimedia)
+find_package(Qt6 6.4 REQUIRED COMPONENTS Core Gui Qml Quick QuickControls2 Multimedia ShaderTools)
 qt_standard_project_setup()
 
 qt_add_executable(glassds WIN32 src/main.cpp src/libretro_host.cpp src/audio_out.cpp src/gamepad.cpp src/gl_backend.cpp)
@@ -29,6 +29,11 @@ qt_add_qml_module(glassds
         src/prefs.h src/prefs.cpp
         src/screen_item.h src/screen_item.cpp
     QML_FILES ${GLASS_QML_PATHS}
+)
+
+qt_add_shaders(glassds "glassds_shaders"
+    PREFIX "/GlassDS"
+    FILES shaders/hd.frag
 )
 
 target_include_directories(glassds PRIVATE third_party/libretro src)

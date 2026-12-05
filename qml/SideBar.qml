@@ -6,6 +6,7 @@ GlassPanel {
     id: bar
     width: 68
     property bool editMode: false
+    property bool cinema: false
     property int presetIndex: -1
     signal action(string name)
 
@@ -60,6 +61,12 @@ GlassPanel {
                 onClicked: bar.action("layout")
             }
             IconButton { icon: Icons.fit; tip: "Remplir : agrandir au maximum sans espace vide  (F4)"; onClicked: bar.action("fit") }
+            IconButton {
+                icon: Icons.film
+                active: bar.cinema
+                tip: "Mode cinéma : écran du haut en grand, écran du bas masqué  (F7)\nS'active aussi tout seul pendant les cinématiques (réglable)"
+                onClicked: bar.action("cinema")
+            }
             IconButton {
                 icon: Icons.edit
                 active: bar.editMode

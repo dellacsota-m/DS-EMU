@@ -14,7 +14,8 @@ Prefs *Prefs::create(QQmlEngine *, QJSEngine *) {
 
 Prefs::Prefs() {
     m_theme = qBound(0, m_settings.value("theme", 0).toInt(), 3);
-    m_filter = qBound(0, m_settings.value("filter", 0).toInt(), 2);
+    m_filter = qBound(0, m_settings.value("filter", 0).toInt(), 3);
+    m_autoCinema = m_settings.value("autoCinema", true).toBool();
     m_blur = m_settings.value("blur", true).toBool();
     m_ambient = m_settings.value("ambient", true).toBool();
     m_autoFit = m_settings.value("autoFit", true).toBool();

@@ -85,6 +85,7 @@ Emulator::Emulator() {
         }
         m_serial.fetch_add(1);
         m_frameDirty = true;
+        analyzeFrame(img);
     };
     m_host.onAudio = [this](const int16_t *d, size_t n) {
         m_audio->push(d, n, m_host.sampleRate(), m_speed.load());
@@ -291,6 +292,56 @@ void Emulator::touch(double nx, double ny, bool down) {
 }
 void Emulator::releaseTouch() { m_touchDown = false; }
 
+QSize Emulator::screenSize() {
+    QMutexLocker l(&m_frameMutex);
+    if (m_frame.isNull()) return {};
+    const int w = m_frame.width(), h = m_frame.height();
+    return h < w * 6 / 5 ? QSize(w, h) : QSize(w, h / 2);
+}
+
+// Cinématique = écran du bas (quasi) noir pendant que l'écran du haut montre quelque chose.
+// On ne regarde qu'une grille de 32x24 points par écran : coût négligeable.
+void Emulator::analyzeFrame(const QImage &img) {
+    const int w = img.width(), h = img.height();
+    if (h < w * 6 / 5 || w < 64) return;
+    constexpr int GX = 32, GY = 24;
+    const int half = h / 2;
+    double topSum = 0, botSum = 0;
+    for (int gy = 0; gy < GY; ++gy)
+        for (int gx = 0; gx < GX; ++gx) {
+            const int x = (gx * 2 + 1) * w / (2 * GX), y = (gy * 2 + 1) * half / (2 * GY);
+            const QRgb t = img.pixel(x, y), b = img.pixel(x, half + y);
+            topSum += (qRed(t) * 3 + qGreen(t) * 6 + qBlue(t)) / 10.0;
+            botSum += (qRed(b) * 3 + qGreen(b) * 6 + qBlue(b)) / 10.0;
+        }
+    const double topMean = topSum / (GX * GY), botMean = botSum / (GX * GY);
+    const bool botBlack = botMean < 12.0, topBlack = topMean < 15.0;
+    bool cond = botBlack && !topBlack;
+    if (botBlack && topBlack) cond = m_cinWorker;  // fondu / chargement : on garde l'état précédent
+
+    static const auto t0 = std::chrono::steady_clock::now();
+    const double now = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
+    if (cond != m_cinCand) {
+        m_cinCand = cond;
+        m_cinSince = now;
+    } else if (cond != m_cinWorker && now - m_cinSince >= (cond ? 1200.0 : 800.0)) {
+        setCinematic(cond);
+    }
+}
+
+void Emulator::setCinematic(bool on) {
+    m_cinWorker = on;
+    m_cinCand = on;
+    QMetaObject::invokeMethod(
+        this,
+        [this, on] {
+            if (m_cinematic == on) return;
+            m_cinematic = on;
+            emit cinematicChanged();
+        },
+        Qt::QueuedConnection);
+}
+
 QImage Emulator::screenImage(int index) {
     QMutexLocker l(&m_frameMutex);
     if (m_frame.isNull()) return {};
@@ -338,6 +389,7 @@ void Emulator::doLoad(const QString &core, const QString &rom, int scale) {
     if (f.open(QIODevice::ReadOnly)) m_host.writeSram(f.readAll());
     m_sramShadow = m_host.readSram();
     m_audio->clear();
+    setCinematic(false);
     {
         QMutexLocker l(&m_frameMutex);
         m_frame = QImage();
@@ -478,6 +530,7 @@ void Emulator::threadMain() {
                                   .arg(m_host.fps() * speed, 0, 'f', 1)
                                   .arg(int(m_host.sampleRate()))
                                   .arg(speed);
+            d += m_cinWorker ? QStringLiteral(" • cinématique détectée") : QString();
             d += m_host.usingOpenGL() ? QStringLiteral(" • 3D OpenGL x%1").arg(m_host.renderScale)
                                       : QStringLiteral(" • 3D logicielle");
             lastDiag = now;

@@ -105,7 +105,7 @@ Popup {
 
             Section { text: "Apparence" }
             ChoiceRow { text: "Style glass"; options: Theme.names; current: Prefs.theme; onPicked: function (i) { Prefs.theme = i } }
-            ChoiceRow { text: "Netteté de l'image"; options: ["Nette", "Lissée", "Pixels"]; current: Prefs.filter
+            ChoiceRow { text: "Netteté de l'image"; options: ["Nette", "Lissée", "Pixels", "HD (4K)"]; current: Prefs.filter
                         onPicked: function (i) { Prefs.filter = i } }
             ChoiceRow { text: "Résolution de la 3D (jeu redémarré à chaque changement)"; options: ["Native", "x2", "x3", "x4"]; current: Prefs.scale3d - 1
                         onPicked: function (i) { Prefs.scale3d = i + 1; if (Emulator.running) Emulator.reloadRom() } }
@@ -116,7 +116,13 @@ Popup {
             ToggleRow { text: "Effet verre dépoli (flou derrière les panneaux)"; checked: Prefs.blur; onToggled: function (v) { Prefs.blur = v } }
             ToggleRow { text: "Ambiance : fond flou aux couleurs du jeu"; checked: Prefs.ambient; onToggled: function (v) { Prefs.ambient = v } }
 
+            Text {
+                width: parent.width; wrapMode: Text.WordWrap; color: Theme.textDim; font.pixelSize: 12
+                text: "« HD (4K) » : rééchantillonnage bicubique avec accentuation, calculé par la carte graphique à la taille réelle de l'écran. Plus net qu'un simple lissage, sans halos ; ce n'est pas un agrandissement par IA."
+            }
+
             Section { text: "Écrans" }
+            ToggleRow { text: "Mode cinéma automatique pendant les cinématiques"; checked: Prefs.autoCinema; onToggled: function (v) { Prefs.autoCinema = v } }
             ToggleRow { text: "Ajuster automatiquement quand la fenêtre change"; checked: Prefs.autoFit; onToggled: function (v) { Prefs.autoFit = v } }
             ToggleRow { text: "Garder les proportions 4:3 des écrans"; checked: Prefs.lockRatio; onToggled: function (v) { Prefs.lockRatio = v } }
             ToggleRow { text: "Aimantation aux bords et à l'autre écran"; checked: Prefs.snap; onToggled: function (v) { Prefs.snap = v } }

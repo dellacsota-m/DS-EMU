@@ -5,7 +5,9 @@ set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
 # Qt 6.5+ recommandé (effet de flou « verre »). Le build de dév Linux tolère 6.4 (flou désactivé automatiquement).
-find_package(Qt6 6.4 REQUIRED COMPONENTS Core Gui Qml Quick QuickControls2 Multimedia ShaderTools)
+find_package(Qt6 6.4 REQUIRED COMPONENTS Core Gui Qml Quick QuickControls2 Multimedia)
+# Shader du filtre HD : facultatif (si le module manque, le filtre HD retombe automatiquement sur « Lissée »)
+find_package(Qt6 OPTIONAL_COMPONENTS ShaderTools)
 qt_standard_project_setup()
 
 qt_add_executable(glassds WIN32 src/main.cpp src/libretro_host.cpp src/audio_out.cpp src/gamepad.cpp src/gl_backend.cpp)
@@ -31,10 +33,14 @@ qt_add_qml_module(glassds
     QML_FILES ${GLASS_QML_PATHS}
 )
 
-qt_add_shaders(glassds "glassds_shaders"
-    PREFIX "/GlassDS"
-    FILES shaders/hd.frag
-)
+if(Qt6ShaderTools_FOUND)
+    qt_add_shaders(glassds "glassds_shaders"
+        PREFIX "/GlassDS"
+        FILES shaders/hd.frag
+    )
+else()
+    message(WARNING "Qt6ShaderTools introuvable : le filtre HD (4K) sera indisponible.")
+endif()
 
 target_include_directories(glassds PRIVATE third_party/libretro src)
 target_link_libraries(glassds PRIVATE Qt6::Core Qt6::Gui Qt6::Qml Qt6::Quick Qt6::QuickControls2 Qt6::Multimedia)

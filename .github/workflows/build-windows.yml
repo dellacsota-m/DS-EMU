@@ -3,8 +3,12 @@ name: Build Windows
 on:
   push:
     branches: [main, master]
+    tags: ['v*']
   pull_request:
   workflow_dispatch:
+
+permissions:
+  contents: write   # nécessaire pour publier une « Release » quand on pousse une étiquette vX.Y.Z
 
 jobs:
   build:
@@ -57,11 +61,30 @@ jobs:
           }
           if (-not $ok) { Write-Host "::warning::Aucun core melonDS téléchargé : à ajouter à la main dans cores/" }
 
-      - name: Archive
+      - name: Archive (version portable)
         shell: pwsh
         run: Compress-Archive -Path dist/GlassDS -DestinationPath GlassDS-windows.zip
+
+      - name: Installeur (Inno Setup)
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          choco install innosetup -y --no-progress
+          $v = (Select-String -Path CMakeLists.txt -Pattern 'VERSION (\d+\.\d+\.\d+)' | Select-Object -First 1).Matches.Groups[1].Value
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" "/DAppVersion=$v" installer\GlassDS.iss
 
       - uses: actions/upload-artifact@v4
         with:
           name: GlassDS-windows
-          path: GlassDS-windows.zip
+          path: |
+            GlassDS-windows.zip
+            installer_out/GlassDS-Setup.exe
+          if-no-files-found: warn
+
+      - name: Publier la Release (étiquette vX.Y.Z)
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            GlassDS-windows.zip
+            installer_out/GlassDS-Setup.exe

@@ -1,5 +1,6 @@
 #include <QCommandLineParser>
 #include <QGuiApplication>
+#include <QIcon>
 #include <QQmlApplicationEngine>
 #include <QQuickStyle>
 #include <QQuickWindow>
@@ -8,12 +9,19 @@
 
 #include "emulator.h"
 #include "prefs.h"
+#include "updater.h"
+
+#ifndef GLASSDS_VERSION
+#define GLASSDS_VERSION "0.0.0"
+#endif
 
 int main(int argc, char *argv[]) {
     QCoreApplication::setAttribute(Qt::AA_UseDesktopOpenGL);  // contexte OpenGL « bureau » pour le rendu 3D du core
     QGuiApplication app(argc, argv);
     QGuiApplication::setOrganizationName("GlassDS");
     QGuiApplication::setApplicationName("GlassDS");
+    QGuiApplication::setApplicationVersion(QStringLiteral(GLASSDS_VERSION));
+    QGuiApplication::setWindowIcon(QIcon(QStringLiteral(":/resources/icon.png")));
     QQuickStyle::setStyle("Basic");
 
     QCommandLineParser parser;
@@ -37,6 +45,8 @@ int main(int argc, char *argv[]) {
     QQmlApplicationEngine engine;
     engine.load(QUrl(QStringLiteral("qrc:/GlassDS/Main.qml")));
     if (engine.rootObjects().isEmpty()) return 1;
+
+    if (Prefs::instance()->checkUpdates()) QTimer::singleShot(3000, [] { Updater::instance()->check(true); });
 
     const QStringList args = parser.positionalArguments();
     if (!args.isEmpty()) QTimer::singleShot(0, [rom = args.first()] { Emulator::instance()->loadRom(rom); });
@@ -63,6 +73,8 @@ int main(int argc, char *argv[]) {
             e->resetKeys();
             qInfo().noquote() << "[selftest] après reset :" << e->keyLabels().join(",");
         });
+        QObject::connect(Updater::instance(), &Updater::changed, [] { qInfo().noquote() << "[updater]" << Updater::instance()->message(); });
+        QTimer::singleShot(200, [] { Updater::instance()->check(false); });
         QTimer::singleShot(1000, [e] { e->touch(0.5, 0.5, true); });
         QTimer::singleShot(1300, [e] { e->releaseTouch(); });
         QTimer::singleShot(1500, [e] { e->quickSave(); });

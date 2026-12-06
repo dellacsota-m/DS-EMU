@@ -15,6 +15,8 @@ ApplicationWindow {
     color: Theme.bgBottom
 
     property bool editMode: false
+    property bool autoPaused: false
+    property var normalGeom: null
     property bool barPinned: true
     readonly property bool isFull: visibility === Window.FullScreen
     // En plein écran la barre flotte et se range sur le bord gauche ; sinon elle réserve sa place.
@@ -57,6 +59,62 @@ ApplicationWindow {
     function openDialog() {
         if (Prefs.lastDir !== "") fileDialog.currentFolder = Prefs.lastDir
         fileDialog.open()
+    }
+
+    // ------------------------------------------------------------ mémorisation de la fenêtre
+    function onScreenPos(px, py) {
+        var sc = Qt.application.screens
+        for (var i = 0; i < sc.length; i++) {
+            var g = sc[i].virtualGeometry
+            if (px >= g.x - 10 && px < g.x + g.width - 120 && py >= g.y - 10 && py < g.y + g.height - 120) return true
+        }
+        return false
+    }
+    function restoreWindow() {
+        try {
+            var o = JSON.parse(Prefs.windowState)
+            if (!o || o.w < minimumWidth || o.h < minimumHeight) return
+            if (onScreenPos(o.x, o.y)) { x = o.x; y = o.y }
+            width = o.w; height = o.h
+            normalGeom = o
+            if (o.max) visibility = Window.Maximized
+        } catch (e) {}
+    }
+    function trackGeom() {
+        if (visibility === Window.Windowed) normalGeom = { x: x, y: y, w: width, h: height, max: false }
+    }
+    onXChanged: trackGeom()
+    onYChanged: trackGeom()
+    onWidthChanged: trackGeom()
+    onHeightChanged: trackGeom()
+    onClosing: {
+        var g = normalGeom || { x: x, y: y, w: width, h: height }
+        g.max = (visibility === Window.Maximized)
+        Prefs.windowState = JSON.stringify(g)
+    }
+
+    // pause automatique quand la fenêtre n'est plus active
+    onActiveChanged: {
+        if (active) keysItem.forceActiveFocus()
+        if (!Prefs.pauseInactive) return
+        if (!active && Emulator.running && !Emulator.paused) { autoPaused = true; Emulator.paused = true }
+        else if (active && autoPaused) { autoPaused = false; Emulator.paused = false }
+    }
+
+    // curseur masqué après 2,5 s sans mouvement (en jeu)
+    Item {
+        id: cursorGuard
+        anchors.fill: parent
+        property bool idle: false
+        HoverHandler {
+            cursorShape: cursorGuard.idle ? Qt.BlankCursor : Qt.ArrowCursor
+            onPointChanged: { cursorGuard.idle = false; idleTimer.restart() }
+        }
+        Timer {
+            id: idleTimer
+            interval: 2500
+            onTriggered: cursorGuard.idle = Prefs.hideCursor && Emulator.running && !win.editMode && !settings.visible
+        }
     }
 
     // ------------------------------------------------------------ contenu (ce qui est flouté par le verre)
@@ -153,7 +211,7 @@ ApplicationWindow {
             e.accepted = Emulator.keyEvent(e.nativeScanCode, e.key, false)
         }
     }
-    Component.onCompleted: keysItem.forceActiveFocus()
+    Component.onCompleted: { restoreWindow(); keysItem.forceActiveFocus() }
 
     // ------------------------------------------------------------ raccourcis
     Shortcut { sequence: "Ctrl+O"; onActivated: win.doAction("open") }
@@ -194,5 +252,9 @@ ApplicationWindow {
     Connections {
         target: Emulator
         function onToast(m) { win.say(m) }
+    }
+    Connections {
+        target: Updater
+        function onUpdateFound(v) { win.say("Nouvelle version " + v + " disponible — voir Réglages › Mises à jour") }
     }
 }

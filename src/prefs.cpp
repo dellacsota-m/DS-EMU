@@ -16,6 +16,10 @@ Prefs::Prefs() {
     m_theme = qBound(0, m_settings.value("theme", 0).toInt(), 3);
     m_filter = qBound(0, m_settings.value("filter", 0).toInt(), 3);
     m_autoCinema = m_settings.value("autoCinema", true).toBool();
+    m_pauseInactive = m_settings.value("pauseInactive", false).toBool();
+    m_hideCursor = m_settings.value("hideCursor", true).toBool();
+    m_checkUpdates = m_settings.value("checkUpdates", true).toBool();
+    m_windowState = m_settings.value("windowState").toString();
     m_blur = m_settings.value("blur", true).toBool();
     m_ambient = m_settings.value("ambient", true).toBool();
     m_autoFit = m_settings.value("autoFit", true).toBool();

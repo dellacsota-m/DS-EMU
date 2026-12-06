@@ -4,16 +4,29 @@ Interface moderne en verre dépoli pour jouer aux jeux Nintendo DS sur Windows.
 GlassDS ne contient **aucun émulateur** : il charge un *core libretro* (par défaut **melonDS**)
 et construit toute l'interface autour (écrans libres, thèmes glass, barre d'outils).
 
-## Obtenir l'application (sans rien installer)
+## Obtenir l'application (sans rien installer sur ton PC de développement)
 
-1. Crée un dépôt GitHub (ex. `GlassDS`) et envoie-y **tout le contenu de ce dossier** (y compris le dossier caché `.github`).
+1. Envoie tout le contenu de ce dossier sur ton dépôt GitHub (y compris le dossier caché `.github`).
 2. Onglet **Actions** → le workflow *Build Windows* se lance tout seul (ou bouton *Run workflow*). Compte ~10 min.
-3. Quand il est vert, ouvre l'exécution → **Artifacts** → télécharge `GlassDS-windows`.
-4. Dézippe où tu veux (pas dans « Program Files ») et lance `GlassDS.exe`.
+3. Quand il est vert, ouvre l'exécution → **Artifacts** → télécharge `GlassDS-windows` : il contient
+   * `GlassDS-Setup.exe` : l'**installeur** (sans droits administrateur, raccourcis Bureau / menu Démarrer, association facultative des `.nds`) ;
+   * `GlassDS-windows.zip` : la **version portable** (dézippe où tu veux, pas dans « Program Files »).
 
 Le workflow télécharge aussi le core melonDS et le range dans `cores/`. Si ce téléchargement échoue (avertissement jaune
 dans Actions), récupère `melondsds_libretro.dll` (ou `melonds_libretro.dll`) sur https://buildbot.libretro.com/nightly/windows/x86_64/latest/
 et place-le dans le dossier `cores`.
+
+Les sauvegardes, BIOS et cores sont dans les dossiers `saves`, `system` et `cores` **à côté de l'appli**. Si l'appli est dans un
+dossier protégé (ex. « Program Files »), ils sont créés dans `%APPDATA%\GlassDS\GlassDS` à la place. Désinstaller ne supprime pas tes sauvegardes.
+
+## Publier une version et mises à jour
+
+* Le numéro de version est dans `CMakeLists.txt` (ligne `project(GlassDS VERSION 0.2.0 ...)`). Augmente-le avant de publier.
+* Pour publier : sur GitHub → **Releases → Draft a new release** → crée l'étiquette `v0.2.0` (la même que dans `CMakeLists.txt`) → **Publish**.
+  Le workflow compile et attache automatiquement `GlassDS-Setup.exe` et `GlassDS-windows.zip` à cette Release.
+* L'appli vérifie au démarrage s'il existe une version plus récente (Réglages → *Mises à jour*, désactivable) et te prévient.
+  Pour l'installer : télécharge `GlassDS-Setup.exe` depuis la page de la Release et lance-le par-dessus l'ancienne version (tes réglages et sauvegardes sont conservés).
+  La vérification automatique ne fonctionne que si le dépôt est **public** ; sinon le bouton « Page des versions » reste utilisable.
 
 ## Utilisation
 
@@ -40,6 +53,10 @@ Si le shader ne peut pas se charger, l'appli retombe sur « Lissée ». Il se co
 plus élevée via OpenGL, ce qui rend le plein écran bien plus net. Les décors 2D, sprites et textes restent en basse résolution
 (c'est la limite de l'émulation). Le jeu redémarre à chaque changement (les sauvegardes du jeu sont conservées).
 Si OpenGL n'est pas disponible, l'appli revient toute seule au rendu logiciel et te le signale.
+
+### Confort
+Réglages → *Confort* : pause automatique quand la fenêtre n'est plus active, curseur masqué après quelques secondes en jeu.
+La taille et la position de la fenêtre sont mémorisées d'une session à l'autre.
 
 ### Mode cinéma
 Bouton « pellicule » (`F7`) : l'écran du haut passe en grand et celui du bas est masqué. Ça se fait aussi **tout seul pendant les
@@ -70,7 +87,7 @@ Raccourcis : `F5` / `F8` sauvegarde / chargement rapides · `P` pause · `Tab` v
 * Faux core de test (sans émulateur) : `-DGLASSDS_TESTCORE=ON`, puis `GLASSDS_CORE=chemin/testcore_libretro.so`
 * Options de test : `--selftest`, `--screenshot fichier.png`, `--dev-actions layout,edit`, `--dev-theme 2`
 * Structure : `src/libretro_host.*` (chargement du core), `src/emulator.*` (thread, son, entrées, sauvegardes),
-  `src/gamepad.*` (manette), `src/screen_item.*` (affichage d'un écran), `qml/` (interface).
+  `src/gamepad.*` (manette), `src/updater.*` (mises à jour), `installer/` (script Inno Setup), `resources/` (icône), `src/screen_item.*` (affichage d'un écran), `qml/` (interface).
 
 ## Licences
 Code de GlassDS : à toi de choisir. `third_party/libretro/libretro.h` : MIT. Qt : LGPLv3. Le core melonDS : GPLv3 (programme séparé chargé à l'exécution).

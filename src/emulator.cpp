@@ -3,6 +3,7 @@
 #include <QAudioFormat>
 #include <QAudioSink>
 #include <QCoreApplication>
+#include <QStandardPaths>
 #include <QDir>
 #include <QElapsedTimer>
 #include <QFile>
@@ -41,8 +42,26 @@ Emulator *Emulator::create(QQmlEngine *, QJSEngine *) {
     return instance();
 }
 
+// Dossier des données (system, saves, cores) : à côté de l'appli si c'est modifiable
+// (version portable ou installation par utilisateur), sinon dans %APPDATA% (ex. « Program Files »).
+static QString dataRoot() {
+    const QString exe = QCoreApplication::applicationDirPath();
+    QDir d(exe);
+    if (d.mkpath(QStringLiteral("saves"))) {
+        QFile probe(d.filePath(QStringLiteral("saves/.ecriture")));
+        if (probe.open(QIODevice::WriteOnly)) {
+            probe.close();
+            probe.remove();
+            return exe;
+        }
+    }
+    const QString app = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
+    QDir().mkpath(app);
+    return app;
+}
+
 Emulator::Emulator() {
-    const QString base = QCoreApplication::applicationDirPath();
+    const QString base = dataRoot();
     m_systemDir = QDir(base).filePath("system");
     m_saveDir = QDir(base).filePath("saves");
     QDir().mkpath(m_systemDir);
@@ -157,9 +176,9 @@ void Emulator::toastLater(const QString &msg) {
 QString Emulator::findCore() const {
     const QByteArray env = qgetenv("GLASSDS_CORE");
     if (!env.isEmpty() && QFileInfo::exists(QString::fromLocal8Bit(env))) return QString::fromLocal8Bit(env);
-    const QDir dir(QDir(QCoreApplication::applicationDirPath()).filePath("cores"));
-    const QFileInfoList files =
-        dir.entryInfoList({"*_libretro.dll", "*_libretro.so"}, QDir::Files, QDir::Name);
+    QFileInfoList files;
+    for (const QString &root : {QCoreApplication::applicationDirPath(), QDir(m_systemDir).filePath(QStringLiteral(".."))})
+        files += QDir(QDir(root).filePath("cores")).entryInfoList({"*_libretro.dll", "*_libretro.so"}, QDir::Files, QDir::Name);
     for (const char *prefer : {"melondsds", "melonds", "desmume"})
         for (const QFileInfo &f : files)
             if (f.fileName().contains(QLatin1String(prefer), Qt::CaseInsensitive)) return f.absoluteFilePath();

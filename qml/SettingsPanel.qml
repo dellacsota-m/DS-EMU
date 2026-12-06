@@ -107,6 +107,11 @@ Popup {
             ChoiceRow { text: "Style glass"; options: Theme.names; current: Prefs.theme; onPicked: function (i) { Prefs.theme = i } }
             ChoiceRow { text: "Netteté de l'image"; options: ["Nette", "Lissée", "Pixels", "HD (4K)"]; current: Prefs.filter
                         onPicked: function (i) { Prefs.filter = i } }
+            Text {
+                width: parent.width; wrapMode: Text.WordWrap; color: Theme.textDim; font.pixelSize: 12
+                text: "« HD (4K) » : rééchantillonnage bicubique avec accentuation, calculé par la carte graphique à la taille réelle de l'écran. Plus net qu'un simple lissage, sans halos ; ce n'est pas un agrandissement par IA."
+            }
+
             ChoiceRow { text: "Résolution de la 3D (jeu redémarré à chaque changement)"; options: ["Native", "x2", "x3", "x4"]; current: Prefs.scale3d - 1
                         onPicked: function (i) { Prefs.scale3d = i + 1; if (Emulator.running) Emulator.reloadRom() } }
             Text {
@@ -116,16 +121,15 @@ Popup {
             ToggleRow { text: "Effet verre dépoli (flou derrière les panneaux)"; checked: Prefs.blur; onToggled: function (v) { Prefs.blur = v } }
             ToggleRow { text: "Ambiance : fond flou aux couleurs du jeu"; checked: Prefs.ambient; onToggled: function (v) { Prefs.ambient = v } }
 
-            Text {
-                width: parent.width; wrapMode: Text.WordWrap; color: Theme.textDim; font.pixelSize: 12
-                text: "« HD (4K) » : rééchantillonnage bicubique avec accentuation, calculé par la carte graphique à la taille réelle de l'écran. Plus net qu'un simple lissage, sans halos ; ce n'est pas un agrandissement par IA."
-            }
-
             Section { text: "Écrans" }
             ToggleRow { text: "Mode cinéma automatique pendant les cinématiques"; checked: Prefs.autoCinema; onToggled: function (v) { Prefs.autoCinema = v } }
             ToggleRow { text: "Ajuster automatiquement quand la fenêtre change"; checked: Prefs.autoFit; onToggled: function (v) { Prefs.autoFit = v } }
             ToggleRow { text: "Garder les proportions 4:3 des écrans"; checked: Prefs.lockRatio; onToggled: function (v) { Prefs.lockRatio = v } }
             ToggleRow { text: "Aimantation aux bords et à l'autre écran"; checked: Prefs.snap; onToggled: function (v) { Prefs.snap = v } }
+
+            Section { text: "Confort" }
+            ToggleRow { text: "Mettre le jeu en pause quand la fenêtre n'est plus active"; checked: Prefs.pauseInactive; onToggled: function (v) { Prefs.pauseInactive = v } }
+            ToggleRow { text: "Masquer le curseur de la souris après quelques secondes en jeu"; checked: Prefs.hideCursor; onToggled: function (v) { Prefs.hideCursor = v } }
 
             Section { text: "Son" }
             Slider {
@@ -211,6 +215,24 @@ Popup {
                 width: parent.width; wrapMode: Text.WordWrap; color: Theme.textDim; font.pixelSize: 12; lineHeight: 1.2
                 text: "Écran tactile : souris sur l'écran du bas  •  F5 / F8 sauvegarde et chargement rapides  •  P pause  •  Tab vitesse  •  M muet\n"
                     + "F2 échanger les écrans  •  F3 disposition  •  F4 remplir  •  F6 modification des écrans  •  F10 masquer la barre  •  F11 plein écran"
+            }
+
+            Section { text: "Mises à jour" }
+            Text {
+                width: parent.width; wrapMode: Text.WordWrap; color: Theme.text; font.pixelSize: 14
+                text: "GlassDS version " + Updater.currentVersion
+            }
+            Text {
+                visible: Updater.message !== ""
+                width: parent.width; wrapMode: Text.WordWrap; font.pixelSize: 13
+                color: Updater.updateAvailable ? Theme.accent : Theme.textDim
+                text: Updater.message
+            }
+            ToggleRow { text: "Vérifier les mises à jour au démarrage"; checked: Prefs.checkUpdates; onToggled: function (v) { Prefs.checkUpdates = v } }
+            Flow {
+                width: parent.width; spacing: 8
+                PillButton { text: "Rechercher maintenant"; onClicked: Updater.check(false) }
+                PillButton { text: "Page des versions"; onClicked: Updater.openReleases() }
             }
 
             Section { text: "Diagnostic" }
